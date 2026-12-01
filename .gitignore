@@ -65,7 +65,11 @@ docs/mockups/sessions/
 
 # agent instructions + session log (local only, not shared)
 CLAUDE.md
+GEMINI.md
 progress.md
+
+# local AI dev environment setup (not part of the app)
+ai-dev-environment/
 
 backend/scratch/out/
 
