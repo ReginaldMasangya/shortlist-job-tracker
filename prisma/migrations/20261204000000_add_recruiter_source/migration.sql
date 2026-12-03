@@ -1,0 +1,1 @@
+ALTER TYPE "ApplicationSource" ADD VALUE 'RECRUITER';

@@ -4,6 +4,8 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from "@/lib/prisma"
 import { Card, CardContent } from "@/components/ui/card"
 import NewPostings from "@/components/NewPostings"
+import UpcomingList, { type UpcomingRow } from "@/components/UpcomingList"
+import { formatManila } from "@/lib/manila-time"
 
 const STATS = [
   { status: "APPLIED", label: "Applied" },
@@ -12,6 +14,33 @@ const STATS = [
   { status: "REJECTED", label: "Rejected" },
 ] as const
 
+// Every dated next action on a job that isn't rejected, soonest first. No row limit, so old
+// overdue items can't push out tomorrow's interview.
+async function getUpcoming(userId: string): Promise<UpcomingRow[]> {
+  const jobs = await prisma.jobApplication.findMany({
+    where: {
+      userId,
+      status: { not: "REJECTED" },
+      nextAction: { not: null },
+      nextActionAt: { not: null },
+    },
+    select: { id: true, company: true, role: true, nextAction: true, nextActionAt: true },
+    orderBy: { nextActionAt: "asc" },
+  })
+
+  const now = new Date()
+
+  return jobs.map((job) => ({
+    id: job.id,
+    company: job.company,
+    role: job.role,
+    note: job.nextAction!, // the where above excludes null for both
+    at: job.nextActionAt!.toISOString(),
+    timeLabel: formatManila(job.nextActionAt!),
+    overdue: job.nextActionAt! < now,
+  }))
+}
+
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions)
 
@@ -19,10 +48,13 @@ export default async function DashboardPage() {
     redirect('/login')
   }
 
-  const jobs = await prisma.jobApplication.findMany({
-    where: { userId: session.user.id },
-    select: { status: true },
-  })
+  const [jobs, upcoming] = await Promise.all([
+    prisma.jobApplication.findMany({
+      where: { userId: session.user.id },
+      select: { status: true },
+    }),
+    getUpcoming(session.user.id),
+  ])
 
   return (
     <section className="p-6 space-y-6">
@@ -43,6 +75,14 @@ export default async function DashboardPage() {
           </Card>
         ))}
       </div>
+
+      <section aria-label="Upcoming" className="space-y-3">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-[15px] font-bold">Upcoming</h2>
+          <span className="text-sm text-muted-foreground">Manila time</span>
+        </div>
+        <UpcomingList rows={upcoming} />
+      </section>
 
       <NewPostings userId={session.user.id} />
     </section>

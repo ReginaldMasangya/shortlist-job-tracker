@@ -6,6 +6,8 @@ import JobStatusControl from '@/components/JobStatusControl'
 import EditJobDialog from '@/components/EditJobDialog'
 import DeleteJobButton from '@/components/DeleteJobButton'
 import JobMatchPanel from '@/components/JobMatchPanel'
+import { APPLICATION_SOURCE_LABEL } from '@/lib/application-source'
+import { formatManila } from '@/lib/manila-time'
 
 export type JobWithRelations = Prisma.JobApplicationGetPayload<{
   include: { contacts: true; documents: true; posting: { select: { closedAt: true } } }
@@ -80,6 +82,9 @@ export default function JobDetail({
               notes: job.notes,
               requirements: job.requirements,
               appliedAt: job.appliedAt?.toISOString() ?? null,
+              source: job.source,
+              nextAction: job.nextAction,
+              nextActionAt: job.nextActionAt?.toISOString() ?? null,
             }}
           />
           <DeleteJobButton
@@ -130,6 +135,9 @@ export default function JobDetail({
           <div className="grid grid-cols-2 gap-3">
             <Fact label="Salary">{job.salary ?? 'N/A'}</Fact>
             <Fact label="Applied">{formatDate(job.appliedAt)}</Fact>
+            <Fact label="Source" className="col-span-2">
+              {job.source ? APPLICATION_SOURCE_LABEL[job.source] : 'Unknown'}
+            </Fact>
             <Fact label="Link" className="col-span-2">
               {job.link ? (
                 <a href={job.link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
@@ -139,6 +147,16 @@ export default function JobDetail({
                 'N/A'
               )}
             </Fact>
+          </div>
+
+          <div>
+            <SectionLabel>Next action</SectionLabel>
+            <div className="rounded-lg border bg-card p-3 text-sm text-foreground/90 whitespace-pre-wrap wrap-anywhere">
+              {job.nextAction ?? 'Nothing planned.'}
+              {job.nextActionAt && (
+                <div className="mt-1 text-xs text-muted-foreground">{formatManila(job.nextActionAt)} (Manila time)</div>
+              )}
+            </div>
           </div>
 
           <div>
