@@ -80,6 +80,7 @@ enum ApplicationSource{
   COMPANY_SITE
   REFERRAL
   OTHER
+  RECRUITER
 }
 
 model JobApplication {
