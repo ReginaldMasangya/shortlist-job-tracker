@@ -11,8 +11,10 @@ import { DialogClose, DialogFooter } from '@/components/ui/dialog'
 import FormField from '@/components/FormField'
 import { useRouter } from 'next/navigation'
 import { Sparkles } from 'lucide-react'
-import { ApplicationStatus } from '@/lib/generated/prisma/enums'
+import { ApplicationSource, ApplicationStatus } from '@/lib/generated/prisma/enums'
 import { PIPELINE_ORDER, STATUS_DOT, STATUS_LABEL } from '@/lib/job-status'
+import { APPLICATION_SOURCE_LABEL, SOURCE_ORDER, UNKNOWN_SOURCE } from '@/lib/application-source'
+import { manilaInputToIso } from '@/lib/manila-time'
 
 const STATUS_OPTIONS: ApplicationStatus[] = [...PIPELINE_ORDER, 'REJECTED']
 
@@ -23,8 +25,18 @@ const jobSchema = z.object({
   link: z.string().url().optional().or(z.literal('')),
   salary: z.string().optional(),
   notes: z.string().optional(),
-  requirements: z.string().optional()
+  requirements: z.string().optional(),
+  source: z.union([z.enum(ApplicationSource), z.literal(UNKNOWN_SOURCE)]),
+  nextAction: z.string(),
+  nextActionAt: z
+    .string()
+    .refine((v) => v === '' || manilaInputToIso(v) !== null, 'Enter a valid date and time'),
 })
+  // The path puts the message under the note field. Without one, neither form would show it.
+  .refine((data) => data.nextActionAt === '' || data.nextAction.trim() !== '', {
+    path: ['nextAction'],
+    message: 'A date needs a note',
+  })
 
 type JobFormData = z.infer<typeof jobSchema>
 
@@ -46,7 +58,7 @@ export default function AddJobForm({onClose}: {onClose: () => void}) {
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<JobFormData>({
     resolver: zodResolver(jobSchema),
-    defaultValues: { status: 'APPLIED' },
+    defaultValues: { status: 'APPLIED', source: UNKNOWN_SOURCE, nextAction: '', nextActionAt: '' },
   })
 
   const [pasteText, setPasteText] = useState('')
@@ -117,6 +129,9 @@ export default function AddJobForm({onClose}: {onClose: () => void}) {
 
     const payload = {
       ...data,
+      source: data.source === UNKNOWN_SOURCE ? null : data.source,
+      nextAction: data.nextAction.trim() || null,
+      nextActionAt: data.nextActionAt ? manilaInputToIso(data.nextActionAt) : null,
       requirements: (data.requirements ?? "")
       .split("\n")
       .map((line) => line.trim())
@@ -248,6 +263,47 @@ export default function AddJobForm({onClose}: {onClose: () => void}) {
             aria-invalid={!!errors.link}
             aria-describedby={errors.link ? 'add-link-error' : undefined}
             {...register('link')}
+          />
+        </FormField>
+
+        <FormField id="add-source" label="Source" optional className="sm:col-span-2">
+          <Select
+            defaultValue={UNKNOWN_SOURCE}
+            onValueChange={(val) => setValue('source', val as JobFormData['source'])}
+          >
+            <SelectTrigger id="add-source" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={UNKNOWN_SOURCE}>Unknown</SelectItem>
+              {SOURCE_ORDER.map((s) => (
+                <SelectItem key={s} value={s}>{APPLICATION_SOURCE_LABEL[s]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField id="add-next-action" label="Next action" optional error={errors.nextAction?.message}>
+          <Input
+            id="add-next-action"
+            placeholder="e.g. Send a follow-up email"
+            aria-invalid={!!errors.nextAction}
+            aria-describedby={errors.nextAction ? 'add-next-action-error' : undefined}
+            {...register('nextAction')}
+          />
+        </FormField>
+
+        <FormField
+          id="add-next-action-at"
+          label="When"
+          optional
+          hint="Manila time."
+          error={errors.nextActionAt?.message}
+        >
+          <Input
+            id="add-next-action-at"
+            type="datetime-local"
+            aria-invalid={!!errors.nextActionAt}
+            aria-describedby={errors.nextActionAt ? 'add-next-action-at-error' : undefined}
+            {...register('nextActionAt')}
           />
         </FormField>
 

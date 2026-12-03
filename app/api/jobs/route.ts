@@ -4,6 +4,13 @@ import { z } from 'zod'
 import { getServerSession } from "next-auth";
 import {authOptions} from '@/app/api/auth/[...nextauth]/route'
 import { ApplicationStatus } from '@/lib/generated/prisma/enums';
+import {
+  DATE_NEEDS_NOTE,
+  dateHasNote,
+  nextActionAtField,
+  nextActionField,
+  sourceField,
+} from '@/lib/next-action-schema'
 
 const VALID_STATUSES = new Set(Object.values(ApplicationStatus))
 
@@ -14,8 +21,11 @@ const jobSchema = z.object({
   link: z.string().optional(),
   salary: z.string().optional(),
   notes: z.string().optional(),
-  requirements: z.array(z.string()).optional()
-})
+  requirements: z.array(z.string()).optional(),
+  source: sourceField,
+  nextAction: nextActionField,
+  nextActionAt: nextActionAtField,
+}).refine(dateHasNote, DATE_NEEDS_NOTE)
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)

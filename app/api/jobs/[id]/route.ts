@@ -4,6 +4,13 @@ import { isRecordNotFound } from '@/lib/prisma-errors'
 import { z } from 'zod'
 import { getServerSession } from 'next-auth'
 import {authOptions} from '@/app/api/auth/[...nextauth]/route'
+import {
+  DATE_NEEDS_NOTE,
+  dateHasNote,
+  nextActionAtField,
+  nextActionField,
+  sourceField,
+} from '@/lib/next-action-schema'
 
 const emptyToNull = (v: string | null | undefined) => (v === ''? null:v)
 
@@ -16,8 +23,17 @@ const updateSchema = z.object({
   notes: z.string().optional().transform(emptyToNull),
   // null clears the date. null must come first: z.coerce.date() turns null into 1970-01-01.
   appliedAt: z.union([z.null(), z.coerce.date()]).optional(),
-  requirements: z.array(z.string()).optional()
+  requirements: z.array(z.string()).optional(),
+  source: sourceField,
+  nextAction: nextActionField,
+  nextActionAt: nextActionAtField,
 })
+  // Sent together or not at all, so a partial update can't leave a date without a note.
+  .refine((data) => (data.nextAction !== undefined) === (data.nextActionAt !== undefined), {
+    path: ['nextAction'],
+    message: 'Send the next action and its date together',
+  })
+  .refine(dateHasNote, DATE_NEEDS_NOTE)
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)

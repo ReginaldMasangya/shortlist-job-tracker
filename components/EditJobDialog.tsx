@@ -20,9 +20,11 @@ import {
 } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import FormField from '@/components/FormField'
-import { ApplicationStatus } from '@/lib/generated/prisma/enums'
+import { ApplicationSource, ApplicationStatus } from '@/lib/generated/prisma/enums'
 import { PIPELINE_ORDER, STATUS_DOT, STATUS_LABEL } from '@/lib/job-status'
 import { messageFromResponse } from '@/lib/api-error'
+import { APPLICATION_SOURCE_LABEL, SOURCE_ORDER, UNKNOWN_SOURCE } from '@/lib/application-source'
+import { manilaInputToIso, isoToManilaInput } from '@/lib/manila-time'
 
 const STATUS_OPTIONS: ApplicationStatus[] = [...PIPELINE_ORDER, 'REJECTED']
 
@@ -37,7 +39,17 @@ const editSchema = z.object({
   notes: z.string(),
   appliedAt: z.string(),
   requirements: z.string(),
+  source: z.union([z.enum(ApplicationSource), z.literal(UNKNOWN_SOURCE)]),
+  nextAction: z.string(),
+  nextActionAt: z
+    .string()
+    .refine((v) => v === '' || manilaInputToIso(v) !== null, 'Enter a valid date and time'),
 })
+  // The path puts the message under the note field. Without one, neither form would show it.
+  .refine((data) => data.nextActionAt === '' || data.nextAction.trim() !== '', {
+    path: ['nextAction'],
+    message: 'A date needs a note',
+  })
 
 type EditFormData = z.infer<typeof editSchema>
 
@@ -51,6 +63,9 @@ export type EditableJob = {
   notes: string | null
   requirements: string[]
   appliedAt: string | null // ISO string, or null if not applied yet; Dates are converted on the server
+  source: ApplicationSource | null
+  nextAction: string | null
+  nextActionAt: string | null // ISO string
 }
 
 export default function EditJobDialog({ job }: { job: EditableJob }) {
@@ -86,6 +101,8 @@ function EditJobForm({ job, onClose }: { job: EditableJob; onClose: () => void }
   const [isLoading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const savedNextActionAt = job.nextActionAt ? isoToManilaInput(job.nextActionAt) : ''
+
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
     defaultValues: {
@@ -97,6 +114,9 @@ function EditJobForm({ job, onClose }: { job: EditableJob; onClose: () => void }
       notes: job.notes ?? '',
       appliedAt: job.appliedAt?.slice(0, 10) ?? '', // yyyy-MM-dd for the date input
       requirements: job.requirements.join('\n'),
+      source: job.source ?? UNKNOWN_SOURCE,
+      nextAction: job.nextAction ?? '',
+      nextActionAt: savedNextActionAt, // Manila time for the datetime-local input
     },
   })
 
@@ -107,6 +127,15 @@ function EditJobForm({ job, onClose }: { job: EditableJob; onClose: () => void }
     const payload = {
       ...data,
       appliedAt: data.appliedAt || null, // an empty date input means "not applied yet"
+      source: data.source === UNKNOWN_SOURCE ? null : data.source,
+      nextAction: data.nextAction.trim() || null,
+      // The input only holds minutes, so an untouched time is sent back exactly as saved.
+      nextActionAt:
+        data.nextActionAt === savedNextActionAt
+          ? job.nextActionAt
+          : data.nextActionAt
+            ? manilaInputToIso(data.nextActionAt)
+            : null,
       requirements: data.requirements
         .split('\n')
         .map((line) => line.trim())
@@ -208,6 +237,47 @@ function EditJobForm({ job, onClose }: { job: EditableJob; onClose: () => void }
             aria-invalid={!!errors.link}
             aria-describedby={errors.link ? 'edit-link-error' : undefined}
             {...register('link')}
+          />
+        </FormField>
+
+        <FormField id="edit-source" label="Source" optional className="sm:col-span-2">
+          <Select
+            defaultValue={job.source ?? UNKNOWN_SOURCE}
+            onValueChange={(val) => setValue('source', val as EditFormData['source'])}
+          >
+            <SelectTrigger id="edit-source" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={UNKNOWN_SOURCE}>Unknown</SelectItem>
+              {SOURCE_ORDER.map((s) => (
+                <SelectItem key={s} value={s}>{APPLICATION_SOURCE_LABEL[s]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField id="edit-next-action" label="Next action" optional error={errors.nextAction?.message}>
+          <Input
+            id="edit-next-action"
+            placeholder="e.g. Send a follow-up email"
+            aria-invalid={!!errors.nextAction}
+            aria-describedby={errors.nextAction ? 'edit-next-action-error' : undefined}
+            {...register('nextAction')}
+          />
+        </FormField>
+
+        <FormField
+          id="edit-next-action-at"
+          label="When"
+          optional
+          hint="Manila time."
+          error={errors.nextActionAt?.message}
+        >
+          <Input
+            id="edit-next-action-at"
+            type="datetime-local"
+            aria-invalid={!!errors.nextActionAt}
+            aria-describedby={errors.nextActionAt ? 'edit-next-action-at-error' : undefined}
+            {...register('nextActionAt')}
           />
         </FormField>
 
