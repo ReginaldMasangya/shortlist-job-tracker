@@ -52,25 +52,6 @@ next-env.d.ts
 # prisma
 prisma.config.ts
 
-# obsidian (this repo root doubles as an Obsidian vault for personal notes)
-.obsidian/
-carryovers/
-daily/
-notes/
-templates/
-Articacts/
-
-# ui-preview mockup sessions (working files only; decided mockups live in docs/mockups/)
-docs/mockups/sessions/
-
-# agent instructions + session log (local only, not shared)
-CLAUDE.md
-GEMINI.md
-progress.md
-
-# local AI dev environment setup (not part of the app)
-ai-dev-environment/
-
 backend/scratch/out/
 
 # discovery pipeline: raw fetch dumps are a local dev aid only (CI never
