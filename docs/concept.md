@@ -48,14 +48,14 @@ follow-up agent, fits in one request.
 | Job detail page | Partial (refactor Step 4) |
 | Edit, delete, quick status change | Planned (refactor Step 5) |
 | Requirements list per job | Done; editing comes with the refactor |
-| Source: where the job was found | Planned |
-| Next action and interview dates | Planned |
+| Source: where the job was found | Done |
+| Next action and interview dates | Done |
 | Status history | Planned |
 | Contacts per job | Planned (model exists, no UI) |
 | Document links per job | Planned (model exists, no UI) |
 
-**Source** is a fixed list (an enum), not free text, so grouping stays reliable. Proposed values:
-`LINKEDIN`, `JOB_BOARD`, `COMPANY_SITE`, `REFERRAL`, `RECRUITER`, `OTHER`. It's optional, and
+**Source** is a fixed list (an enum), not free text, so grouping stays reliable. The values:
+`LINKEDIN`, `INDEED`, `JOBSTREET`, `COMPANY_SITE`, `REFERRAL`, `RECRUITER`, `OTHER`. It's optional, and
 existing jobs show as "Unknown". URL import (F2) can fill it in from the link's domain.
 
 **Next action** is two fields on the job: `nextActionAt` (date and time, stored in UTC) and
@@ -75,7 +75,7 @@ Drive). No uploads and no storage service.
 | Feature | Status |
 |---|---|
 | Dashboard status counts | Done |
-| Dashboard "Upcoming" list of next actions | Planned |
+| Dashboard "Upcoming" list of next actions | Done |
 | Reply rate by source | Planned (needs status history and source) |
 | Skill trends across saved postings | Planned |
 
@@ -117,4 +117,3 @@ Status history comes early because it only starts collecting data once it exists
 ## Still open
 
 - The "contact me" form, the demo account and the AI call cap were proposed but not yet confirmed.
-- The list of source values.
