@@ -1,6 +1,6 @@
 # Concept: Job Application Tracker
 
-*Agreed 1 Oct 2026.*
+*Agreed 1 Oct 2026. Statuses updated 10 Dec 2026.*
 
 ## What it is
 
@@ -45,12 +45,12 @@ follow-up agent, fits in one request.
 |---|---|
 | Add a job | Done |
 | Jobs list with search and status filter | Done |
-| Job detail page | Partial (refactor Step 4) |
-| Edit, delete, quick status change | Planned (refactor Step 5) |
-| Requirements list per job | Done; editing comes with the refactor |
+| Job detail page | Done (opens on `/jobs?job=<id>`, see ADR 0001) |
+| Edit, delete, quick status change | Done |
+| Requirements list per job | Done, editable in the edit dialog |
 | Source: where the job was found | Done |
 | Next action and interview dates | Done |
-| Status history | Planned |
+| Status history | Done (timeline on the job detail) |
 | Contacts per job | Planned (model exists, no UI) |
 | Document links per job | Planned (model exists, no UI) |
 
@@ -62,10 +62,11 @@ existing jobs show as "Unknown". URL import (F2) can fill it in from the link's 
 `nextAction` (a short note). An interview is one kind of next action, so no separate interviews
 table.
 
-**Status history** is a `StatusChange` table: the job, the old status, the new status, and when it
-changed. The status update and its history row are written in one `prisma.$transaction`. Creating a
-job writes its first row, and a one-off backfill gives existing jobs a starting row dated from
-`appliedAt`.
+**Status history** is a `StatusChange` table: the job, the from status, the to status, and when it
+changed. A row is written only when the status really changes. The status update and its history row
+are written in one `prisma.$transaction`. Creating a job writes its starting status as the first row.
+Jobs that existed before get one backfilled row with their status on that day, marked as backfilled
+(see ADR 0002). The job detail shows the history newest first. Plan: `docs/status-history-plan.md`.
 
 **Documents are links only:** a label plus a URL to where the file already lives (such as Google
 Drive). No uploads and no storage service.
@@ -77,7 +78,8 @@ Drive). No uploads and no storage service.
 | Dashboard status counts | Done |
 | Dashboard "Upcoming" list of next actions | Done |
 | Reply rate by source | Planned (needs status history and source) |
-| Skill trends across saved postings | Planned |
+| Skill trends across saved jobs | Planned |
+| Skill trends across discovered postings | Done (pipeline, dbt) |
 
 **Skill trends** counts the `requirements` stored on each job and shows the most common ones.
 Counting needs no AI. A second step uses AI to group variants ("Postgres" and "PostgreSQL"), and
@@ -87,20 +89,20 @@ once the resume is stored, it marks which top skills the resume is missing.
 
 | Feature | Status |
 |---|---|
-| F1 Autofill from a pasted posting | Done, error handling left |
-| F2 Import from a URL | Planned |
+| F1 Autofill from a pasted posting | Done |
+| F2 Import from a URL | Done |
 | F7 Extraction evals | Planned (6 fixture postings so far) |
-| F3 Resume match score | Planned |
+| F3 Resume match score | Done |
 | F5 Cover letter and interview prep | Planned |
 | F6 Follow-up agent: drafts only, the owner approves | Planned |
 
 ## Build order
 
-1. Finish the job detail refactor (detail page, edit, delete), plus next action dates and source
-2. Status history
-3. F1 error handling, then F2 URL import
+1. ~~Finish the job detail refactor (detail page, edit, delete), plus next action dates and source~~ Done
+2. ~~Status history~~ Done
+3. ~~F1 error handling, then F2 URL import~~ Done
 4. F7 evals
-5. F3 match score, then skill trends
+5. ~~F3 match score~~ Done, then skill trends across saved jobs
 6. F5 cover letter and interview prep
 7. Contacts and document links UI, then F6 follow-up agent
 8. Demo account, AI call cap, deploy
