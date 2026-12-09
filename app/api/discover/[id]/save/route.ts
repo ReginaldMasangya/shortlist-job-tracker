@@ -42,6 +42,8 @@ export async function POST(
         requirements: posting.requirements,
         postingId: posting.id,
         source: 'COMPANY_SITE',
+        // The starting status row, written in the same transaction as the job.
+        statusChanges: { create: { toStatus: 'WISHLIST' } },
       },
       select: { id: true },
     })

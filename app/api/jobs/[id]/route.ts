@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isRecordNotFound } from '@/lib/prisma-errors'
+import type { ApplicationStatus } from '@/lib/generated/prisma/enums'
 import { z } from 'zod'
 import { getServerSession } from 'next-auth'
 import {authOptions} from '@/app/api/auth/[...nextauth]/route'
@@ -54,28 +55,58 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   try {
-    const data = { ...parsed.data }
+    const userId = session.user.id
+    const { status, ...rest } = parsed.data
 
-    // Moving a job off WISHLIST means it was just applied for. Stamp today's date if it has none,
-    // unless the body sends a date. A null in the body doesn't count: an applied job needs a date.
-    if (data.status && data.status !== 'WISHLIST' && !data.appliedAt) {
-      const current = await prisma.jobApplication.findFirst({
-        where: { id, userId: session.user.id },
-        select: { status: true, appliedAt: true },
+    // No status in the body: today's plain update, no history to write.
+    if (status === undefined) {
+      const job = await prisma.jobApplication.update({
+        where: { id, userId },
+        data: rest,
       })
 
-      if (current?.status === 'WISHLIST' && current.appliedAt === null) {
-        data.appliedAt = new Date()
-      }
+      return NextResponse.json(job)
     }
 
-    const job = await prisma.jobApplication.update({
-    where: {
-      id: id,
-      userId: session.user.id
-     },
-    data,
+    // A status in the body: read the current row, update it and record the change in one transaction.
+    const job = await prisma.$transaction(async (tx) => {
+      // FOR UPDATE locks the row until this transaction ends, so a second tab changing the status
+      // at the same moment waits here and then reads the new status, not a stale one.
+      const rows = await tx.$queryRaw<{ status: ApplicationStatus; appliedAt: Date | null }[]>`
+        SELECT "status", "appliedAt" FROM "JobApplication"
+        WHERE "id" = ${id} AND "userId" = ${userId} FOR UPDATE`
+      const current = rows[0]
+
+      if (!current) return null
+
+      const data = { ...rest, status }
+
+      // Moving a job off WISHLIST means it was just applied for. Stamp today's date if it has none,
+      // unless the body sends a date. A null in the body doesn't count: an applied job needs a date.
+      if (status !== 'WISHLIST' && !data.appliedAt) {
+        if (current.status === 'WISHLIST' && current.appliedAt === null) {
+          data.appliedAt = new Date()
+        }
+      }
+
+      const updated = await tx.jobApplication.update({
+        where: { id, userId },
+        data,
+      })
+
+      // Only a real change is recorded. The edit dialog always sends status, even when untouched.
+      if (status !== current.status) {
+        await tx.statusChange.create({
+          data: { jobApplicationId: id, fromStatus: current.status, toStatus: status },
+        })
+      }
+
+      return updated
     })
+
+    if (!job) {
+      return NextResponse.json({ error: 'Job not found' }, { status: 404 })
+    }
 
     return NextResponse.json(job)
   } catch (err) {

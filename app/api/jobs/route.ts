@@ -48,7 +48,13 @@ export async function POST(req: NextRequest) {
   const appliedAt = parsed.data.status === 'WISHLIST' ? null : new Date()
 
   const job = await prisma.jobApplication.create({
-    data: { ...parsed.data, appliedAt, userId: session.user.id },
+    data: {
+      ...parsed.data,
+      appliedAt,
+      userId: session.user.id,
+      // The starting status row, written in the same transaction as the job.
+      statusChanges: { create: { toStatus: parsed.data.status } },
+    },
   })
 
   return NextResponse.json(job, { status: 201 })

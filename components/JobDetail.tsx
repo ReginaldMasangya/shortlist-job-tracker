@@ -1,16 +1,22 @@
 import Link from 'next/link'
 import { ArrowLeft, TriangleAlert } from 'lucide-react'
 import { Prisma } from '@/lib/generated/prisma/client'
-import { PIPELINE_ORDER, companyInitial } from '@/lib/job-status'
+import { PIPELINE_ORDER, STATUS_DOT, companyInitial } from '@/lib/job-status'
+import { statusChangeText } from '@/lib/status-history'
 import JobStatusControl from '@/components/JobStatusControl'
 import EditJobDialog from '@/components/EditJobDialog'
 import DeleteJobButton from '@/components/DeleteJobButton'
 import JobMatchPanel from '@/components/JobMatchPanel'
 import { APPLICATION_SOURCE_LABEL } from '@/lib/application-source'
-import { formatManila } from '@/lib/manila-time'
+import { formatManila, formatManilaDate } from '@/lib/manila-time'
 
 export type JobWithRelations = Prisma.JobApplicationGetPayload<{
-  include: { contacts: true; documents: true; posting: { select: { closedAt: true } } }
+  include: {
+    contacts: true
+    documents: true
+    posting: { select: { closedAt: true } }
+    statusChanges: true
+  }
 }>
 
 // appliedAt is a calendar date (the edit form sends yyyy-MM-dd, stored as UTC midnight),
@@ -157,6 +163,25 @@ export default function JobDetail({
                 <div className="mt-1 text-xs text-muted-foreground">{formatManila(job.nextActionAt)} (Manila time)</div>
               )}
             </div>
+          </div>
+
+          <div>
+            <SectionLabel>Status history</SectionLabel>
+            {job.statusChanges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No status history yet.</p>
+            ) : (
+              <ul className="rounded-lg border bg-card divide-y">
+                {job.statusChanges.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className={`size-2 shrink-0 rounded-full ${STATUS_DOT[row.toStatus]}`} />
+                      <span className="min-w-0 text-foreground/90 wrap-anywhere">{statusChangeText(row)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatManilaDate(row.changedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div>
