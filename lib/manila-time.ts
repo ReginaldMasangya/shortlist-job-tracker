@@ -19,6 +19,16 @@ export function manilaInputToIso(text: string): string | null {
   return isoToManilaInput(iso) === text ? iso : null
 }
 
+// Date only, in Manila time: "Dec 10, 2026".
+export function formatManilaDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
 export function formatManila(date: Date): string {
   return date.toLocaleString('en-US', {
     timeZone: 'Asia/Manila',

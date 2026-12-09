@@ -112,10 +112,27 @@ model JobApplication {
 
   contacts Contact[]
   documents Document[]
+  statusChanges StatusChange[]
 
   // Postgres treats NULLs as distinct, so any number of hand-added jobs (postingId null) never
   // clash. A real posting can be saved once per user: a second Save is a P2002 -> 409.
   @@unique([userId, postingId])
+}
+
+// One row per status change on a job (CONTEXT.md, ADR 0002). Read-only: rows are never edited.
+// fromStatus is null for a starting status (the row written when the job is created).
+model StatusChange {
+  id String @id @default(cuid())
+  jobApplicationId String
+  fromStatus ApplicationStatus?
+  toStatus ApplicationStatus
+  changedAt DateTime @default(now())
+  // True for the one row the migration wrote for a job that already existed.
+  backfilled Boolean @default(false)
+
+  jobApplication JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+
+  @@index([jobApplicationId, changedAt])
 }
 
 model Contact{
